@@ -211,6 +211,14 @@ func newS3Client(cfg aws.Config, s3Endpoint string) (*s3.Client, error) {
 	client := s3.NewFromConfig(cfg, func(options *s3.Options) {
 		options.BaseEndpoint = aws.String(s3Endpoint)
 		options.UsePathStyle = true
+		// A custom endpoint targets a non-AWS, S3-compatible store (SeaweedFS,
+		// MinIO, ...). The SDK defaults ResponseChecksumValidation to
+		// "when_supported", which appends a signed x-amz-checksum-mode=ENABLED
+		// query parameter to presigned GET URLs. Stores that don't implement
+		// response checksums reject the extra signed parameter with 403
+		// SignatureDoesNotMatch, which breaks the proxied cache download. Only
+		// request checksums when required so presigned GETs stay portable.
+		options.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 	})
 	return client, nil
 }
